@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'fs'
+import { DEFAULT_NAI_MODEL, isNaiModel, isV5Model, type NaiModel } from '@shared/types'
 import { storagePathFor } from '../paths'
 import * as repo from '../db/repo'
 import {
@@ -31,10 +32,17 @@ export function referenceMode(): ReferenceMode {
   return m === 'precise' || m === 'none' ? (m as ReferenceMode) : 'vibe'
 }
 
+// The NovelAI model every generation (preview / batch / regenerate / inpaint) uses.
+export function activeModel(): NaiModel {
+  const m = repo.getSetting('NAI_MODEL')
+  return isNaiModel(m) ? m : DEFAULT_NAI_MODEL
+}
+
 export interface ReferenceBuild {
   params?: Record<string, unknown>
   mode: ReferenceMode
   count: number // how many reference images were actually applied
+  unsupported?: boolean // the active model can't take references (V5)
 }
 
 // Build the reference parameter block for a character's reference-enabled
@@ -46,6 +54,8 @@ export async function buildReferenceParams(
 ): Promise<ReferenceBuild> {
   const mode = referenceMode()
   if (mode === 'none') return { mode, count: 0 }
+  // Skip before encoding any vibes: V5 has no Vibe / Precise Reference yet.
+  if (isV5Model(activeModel())) return { mode, count: 0, unsupported: true }
 
   let imgs = repo.referenceImagesForCharacter(characterId)
   // Monochrome prompts only take grayscale references (nauto8 rule).

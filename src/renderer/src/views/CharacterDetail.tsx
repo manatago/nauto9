@@ -47,7 +47,7 @@ export default function CharacterDetail({ characterId, onBack, onSelect }: Props
   const [preview, setPreview] = useState<{
     url: string
     path: string
-    ref: { mode: 'none' | 'vibe' | 'precise'; count: number }
+    ref: { mode: 'none' | 'vibe' | 'precise'; count: number; unsupported?: boolean }
   } | null>(null)
   const [previewing, setPreviewing] = useState(false)
 
@@ -290,7 +290,9 @@ export default function CharacterDetail({ characterId, onBack, onSelect }: Props
                 ? `${preview.ref.mode === 'precise' ? '精密参照' : 'Vibe参照'} を ${preview.ref.count} 枚適用しました`
                 : preview.ref.mode === 'none'
                   ? '参照なし（設定で「使わない」になっています）'
-                  : '参照なし（「参照ON」の画像がありません）'}
+                  : preview.ref.unsupported
+                    ? '参照なし（V5 は参照画像に未対応のため送っていません）'
+                    : '参照なし（「参照ON」の画像がありません）'}
             </div>
             <img src={preview.url} className="mx-auto max-h-[60vh] rounded-lg" />
             <div className="flex justify-end gap-2">

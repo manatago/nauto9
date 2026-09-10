@@ -1,12 +1,29 @@
 import { unzipSync } from 'fflate'
 import { nativeImage } from 'electron'
-import { ASPECT_SIZES, type AspectRatio } from '@shared/types'
+import { ASPECT_SIZES, isV5Model, type AspectRatio, type NaiModel } from '@shared/types'
 
 const GENERATE_URL = 'https://image.novelai.net/ai/generate-image'
 const ENCODE_VIBE_URL = 'https://image.novelai.net/ai/encode-vibe'
-const SUBSCRIPTION_URL = 'https://api.novelai.net/user/subscription'
-const MODEL = 'nai-diffusion-4-5-full'
-const INPAINT_MODEL = 'nai-diffusion-4-5-full-inpainting'
+// NovelAI moved /user/* to the image host (api.novelai.net now answers 400
+// "update to the image URL"); keep the legacy host as a fallback.
+const SUBSCRIPTION_URLS = [
+  'https://image.novelai.net/user/subscription',
+  'https://api.novelai.net/user/subscription'
+]
+// Vibe encoding only exists for V4.5 (V5 has no Vibe Transfer yet).
+const VIBE_MODEL = 'nai-diffusion-4-5-full'
+
+// V5 Curated has no inpainting model of its own yet; NovelAI's client falls
+// back to V4.5 Curated's.
+const INPAINT_MODELS: Record<NaiModel, string> = {
+  'nai-diffusion-4-5-full': 'nai-diffusion-4-5-full-inpainting',
+  'nai-diffusion-5-full': 'nai-diffusion-5-full-inpainting',
+  'nai-diffusion-5-curated': 'nai-diffusion-4-5-curated-inpainting'
+}
+
+export function inpaintModelFor(model: NaiModel): string {
+  return INPAINT_MODELS[model]
+}
 
 export const DEFAULT_NEGATIVE =
   'nsfw, lowres, {bad}, error, fewer, extra, missing, worst quality, jpeg artifacts, ' +
@@ -33,7 +50,8 @@ function headers(token: string): Record<string, string> {
 // Remaining Anlas (fixed + purchased training steps) for the account.
 export async function getAnlas(token: string): Promise<number> {
   if (!token.trim()) throw new Error('NovelAI トークンが未設定です（設定画面で入力してください）')
-  const res = await fetch(SUBSCRIPTION_URL, { headers: headers(token) })
+  let res = await fetch(SUBSCRIPTION_URLS[0], { headers: headers(token) })
+  if (!res.ok && res.status !== 401) res = await fetch(SUBSCRIPTION_URLS[1], { headers: headers(token) })
   if (res.status === 401) throw new Error('NovelAI トークンが無効です（401）')
   if (!res.ok) throw new Error(`NovelAI HTTP ${res.status}`)
   const data = (await res.json()) as { trainingStepsLeft?: Record<string, unknown> }
@@ -50,8 +68,11 @@ export function sumTrainingSteps(obj: Record<string, unknown> | undefined | null
 }
 
 // Faithful port of nauto8 build_v45_params: scene goes in base_caption,
-// the character description goes in char_captions.
-function buildParams(
+// the character description goes in char_captions. V5 takes the same caption
+// blocks but params_version 4, and NovelAI's own V5 defaults (23 steps,
+// scale 7) — which also stay inside the Opus V5 allowance (<= 28 steps).
+export function buildParams(
+  v5: boolean,
   width: number,
   height: number,
   scenePrompt: string,
@@ -65,9 +86,9 @@ function buildParams(
   return {
     width,
     height,
-    scale: 6.0,
+    scale: v5 ? 7.0 : 6.0,
     sampler: 'k_euler_ancestral',
-    steps: 28,
+    steps: v5 ? 23 : 28,
     n_samples: 1,
     ucPreset: 0,
     qualityToggle: true,
@@ -79,7 +100,7 @@ function buildParams(
     noise_schedule: 'karras',
     legacy_v3_extend: false,
     skip_cfg_above_sigma: null,
-    params_version: 3,
+    params_version: v5 ? 4 : 3,
     seed,
     input: fullInput,
     negative_prompt: neg,
@@ -123,7 +144,7 @@ export async function encodeVibe(token: string, png: Buffer): Promise<string> {
   const res = await fetch(ENCODE_VIBE_URL, {
     method: 'POST',
     headers: headers(token),
-    body: JSON.stringify({ image: png.toString('base64'), model: MODEL })
+    body: JSON.stringify({ image: png.toString('base64'), model: VIBE_MODEL })
   })
   if (!res.ok) {
     const t = await res.text().catch(() => '')
@@ -206,6 +227,7 @@ export function buildPreciseParams(
 
 export interface GenerateOptions {
   token: string
+  model: NaiModel
   charPrompt: string
   negativePrompt?: string
   scenePrompt?: string
@@ -221,7 +243,9 @@ export async function generateImage(opts: GenerateOptions): Promise<Buffer> {
   // aspect_ratio is plain TEXT in SQLite, so guard against unknown values.
   const { width, height } = ASPECT_MAP[opts.aspect as Aspect] ?? ASPECT_MAP.portrait
   const seed = opts.seed ?? Math.floor(Math.random() * (2 ** 31 - 1))
+  const v5 = isV5Model(opts.model)
   const params = buildParams(
+    v5,
     width,
     height,
     opts.scenePrompt ?? '',
@@ -229,12 +253,14 @@ export async function generateImage(opts: GenerateOptions): Promise<Buffer> {
     opts.charPrompt,
     seed
   )
-  if (opts.reference) Object.assign(params, opts.reference)
-  return postGenerate(opts.token, JSON.stringify({ model: MODEL, parameters: params }))
+  // V5 has no vibe / director reference arrays yet.
+  if (opts.reference && !v5) Object.assign(params, opts.reference)
+  return postGenerate(opts.token, JSON.stringify({ model: opts.model, parameters: params }))
 }
 
 export interface InpaintOptions {
   token: string
+  model: NaiModel
   imageBase64: string // source image (base64, no data: prefix)
   maskBase64: string // black/white mask (white = redraw)
   width: number
@@ -249,7 +275,11 @@ export interface InpaintOptions {
 export async function inpaint(opts: InpaintOptions): Promise<Buffer> {
   if (!opts.token) throw new Error('NovelAI トークンが設定されていません（設定画面で入力してください）')
   const seed = opts.seed ?? Math.floor(Math.random() * (2 ** 31 - 1))
+  // The body follows the inpainting checkpoint actually used (V5 Curated
+  // falls back to a V4.5 one, so it gets a V4.5-shaped body).
+  const model = inpaintModelFor(opts.model)
   const params = buildParams(
+    model.startsWith('nai-diffusion-5-'),
     opts.width,
     opts.height,
     opts.scenePrompt ?? '',
@@ -263,7 +293,7 @@ export async function inpaint(opts: InpaintOptions): Promise<Buffer> {
   params.mask = opts.maskBase64
   return postGenerate(
     opts.token,
-    JSON.stringify({ model: INPAINT_MODEL, action: 'infill', parameters: params })
+    JSON.stringify({ model, action: 'infill', parameters: params })
   )
 }
 

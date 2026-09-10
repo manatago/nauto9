@@ -53,7 +53,7 @@ export interface CharacterListItem {
 export interface PreviewResult {
   image_path: string
   image_url: string
-  reference: { mode: 'none' | 'vibe' | 'precise'; count: number }
+  reference: { mode: 'none' | 'vibe' | 'precise'; count: number; unsupported?: boolean }
 }
 
 // ---- stories & situations ----
@@ -75,6 +75,27 @@ export const ASPECT_LABELS: Record<AspectRatio, string> = {
   square: '正方',
   landscape: '横',
   ultra_portrait: '超縦'
+}
+
+// NovelAI image model (settings key NAI_MODEL). V5 has no Vibe Transfer /
+// Precise Reference yet, and Opus free generation on V5 is a rechargeable
+// allowance rather than unlimited.
+export type NaiModel = 'nai-diffusion-4-5-full' | 'nai-diffusion-5-full' | 'nai-diffusion-5-curated'
+
+export const DEFAULT_NAI_MODEL: NaiModel = 'nai-diffusion-4-5-full'
+
+export const NAI_MODEL_LABELS: Record<NaiModel, string> = {
+  'nai-diffusion-4-5-full': 'V4.5 Full',
+  'nai-diffusion-5-full': 'V5 Full',
+  'nai-diffusion-5-curated': 'V5 Curated'
+}
+
+export function isNaiModel(v: string | null | undefined): v is NaiModel {
+  return !!v && v in NAI_MODEL_LABELS
+}
+
+export function isV5Model(m: NaiModel): boolean {
+  return m.startsWith('nai-diffusion-5-')
 }
 
 export interface Story {

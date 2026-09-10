@@ -3,6 +3,7 @@ import { Check, ChevronDown, Download, Moon, Plus, Sun, Trash2, Upload } from 'l
 import { api } from '../api'
 import { useToast } from '../components/Toast'
 import { getTheme, setTheme, type Theme } from '../lib/theme'
+import { DEFAULT_NAI_MODEL, NAI_MODEL_LABELS, isNaiModel, isV5Model } from '@shared/types'
 
 const TOKEN_KEY = 'NOVELAI_API_TOKEN'
 
@@ -73,6 +74,43 @@ function useSettingsForm(defaults: Record<string, string>): {
     api.settings.set(key, value).then(() => toast.success('保存しました'))
   }
   return { vals, loaded, save }
+}
+
+const MODEL_KEYS = { NAI_MODEL: DEFAULT_NAI_MODEL } as const
+
+function ModelSettings(): JSX.Element {
+  const { vals, loaded, save } = useSettingsForm(MODEL_KEYS)
+  if (!loaded) return <></>
+  const model = isNaiModel(vals.NAI_MODEL) ? vals.NAI_MODEL : DEFAULT_NAI_MODEL
+
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-ink-500">
+        試し撃ち・一括生成・再生成・部分修正のすべてで使うモデルです。
+      </p>
+      <label className="block max-w-xs">
+        <span className="mb-1 block text-xs text-ink-500">モデル</span>
+        <select
+          value={model}
+          onChange={(e) => save('NAI_MODEL', e.target.value)}
+          className="w-full rounded-md border border-ink-600 bg-ink-900 px-2 py-2 text-sm"
+        >
+          {Object.entries(NAI_MODEL_LABELS).map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {isV5Model(model) && (
+        <ul className="list-disc space-y-1 pl-5 text-xs text-amber-200/90">
+          <li>参照画像（Vibe Transfer / 精密参照）は V5 未対応のため送りません。</li>
+          <li>Anlas の残量が急に減るようなら、V5 の無料枠を超えた可能性があります。</li>
+          <li>V5 Curated の部分修正は V4.5 Curated のインペイントモデルで行います。</li>
+        </ul>
+      )}
+    </div>
+  )
 }
 
 const REFERENCE_KEYS = {
@@ -559,6 +597,9 @@ export default function Settings(): JSX.Element {
         </div>
       </SettingsCard>
 
+      <SettingsCard title="画像生成モデル">
+        <ModelSettings />
+      </SettingsCard>
       <SettingsCard title="テーマ（表示の配色）">
         <ThemeSettings />
       </SettingsCard>

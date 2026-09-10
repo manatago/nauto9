@@ -5,7 +5,7 @@ import * as sit from '../db/situations'
 import type { RandomCharacter } from '../db/repo'
 import type { Situation } from '@shared/types'
 import { generateImage } from './novelai'
-import { buildReferenceParams } from './reference'
+import { activeModel, buildReferenceParams } from './reference'
 import { saveImageWithName } from './images'
 import { generationKey } from './naming'
 import { applyCharacterReplacements, replaceXxx, stripEyeTagsIfClosed } from './prompt'
@@ -45,6 +45,7 @@ async function generateAndSave(
   const ref = token ? await buildReferenceParams(char.id, scene, token) : undefined
   const png = await generateImage({
     token,
+    model: activeModel(),
     charPrompt,
     scenePrompt: scene,
     negativePrompt: negative,

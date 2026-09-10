@@ -1,7 +1,28 @@
 import { describe, it, expect } from 'vitest'
 import { slug, safeArcName, generationKey } from '../src/main/services/naming'
-import { sumTrainingSteps } from '../src/main/services/novelai'
-import { ASPECT_LABELS, ASPECT_SIZES } from '@shared/types'
+import { buildParams, inpaintModelFor, sumTrainingSteps } from '../src/main/services/novelai'
+import { ASPECT_LABELS, ASPECT_SIZES, isNaiModel, isV5Model } from '@shared/types'
+
+describe('NovelAI model switching', () => {
+  it('builds V5 params (params_version 4, 23 steps, scale 7) and keeps V4.5 as before', () => {
+    const v5 = buildParams(true, 832, 1216, 'scene', '', 'char', 1)
+    expect(v5).toMatchObject({ params_version: 4, steps: 23, scale: 7, noise_schedule: 'karras' })
+    const v45 = buildParams(false, 832, 1216, 'scene', '', 'char', 1)
+    expect(v45).toMatchObject({ params_version: 3, steps: 28, scale: 6 })
+  })
+  it('routes inpainting (V5 Curated falls back to V4.5 Curated)', () => {
+    expect(inpaintModelFor('nai-diffusion-5-full')).toBe('nai-diffusion-5-full-inpainting')
+    expect(inpaintModelFor('nai-diffusion-5-curated')).toBe('nai-diffusion-4-5-curated-inpainting')
+    expect(inpaintModelFor('nai-diffusion-4-5-full')).toBe('nai-diffusion-4-5-full-inpainting')
+  })
+  it('validates the stored setting value', () => {
+    expect(isNaiModel('nai-diffusion-5-full')).toBe(true)
+    expect(isNaiModel('nai-diffusion-3')).toBe(false)
+    expect(isNaiModel(null)).toBe(false)
+    expect(isV5Model('nai-diffusion-5-curated')).toBe(true)
+    expect(isV5Model('nai-diffusion-4-5-full')).toBe(false)
+  })
+})
 
 describe('slug', () => {
   it('keeps Japanese/alnum, collapses the rest to _', () => {

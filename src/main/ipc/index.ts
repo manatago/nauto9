@@ -25,7 +25,7 @@ import { detectCensors } from '../services/censor'
 import { placeBubble } from '../services/segment'
 import { detectImageTags } from '../services/emotion'
 import { exportData, importData } from '../services/backup'
-import { buildReferenceParams, referenceMode } from '../services/reference'
+import { activeModel, buildReferenceParams, referenceMode } from '../services/reference'
 import {
   backupOriginal,
   decodeDataUrl,
@@ -124,6 +124,7 @@ export function registerIpc(): void {
     const negative = [s.negative_prompt, ch.negative_prompt].filter((x) => x.trim()).join(', ')
     const png = await generateImage({
       token,
+      model: activeModel(),
       charPrompt: stripEyeTagsIfClosed(ch.prompt, scene),
       scenePrompt: scene,
       negativePrompt: negative,
@@ -284,6 +285,7 @@ export function registerIpc(): void {
     const { buf: maskBuf } = decodeDataUrl(maskDataUrl)
     const png = await inpaint({
       token,
+      model: activeModel(),
       imageBase64: srcBuf.toString('base64'),
       maskBase64: maskBuf.toString('base64'),
       width,
@@ -352,6 +354,7 @@ export function registerIpc(): void {
         : { mode: referenceMode(), count: 0 }
       const png = await generateImage({
         token,
+        model: activeModel(),
         charPrompt: stripEyeTagsIfClosed(prompt, scene),
         negativePrompt: negative_prompt,
         scenePrompt: scene,
@@ -361,7 +364,7 @@ export function registerIpc(): void {
       return {
         image_path: key,
         image_url: mediaUrl(key),
-        reference: { mode: ref.mode, count: ref.count }
+        reference: { mode: ref.mode, count: ref.count, unsupported: ref.unsupported }
       }
     }
   )
