@@ -16,7 +16,7 @@ import * as batchRepo from '../db/batches'
 import { enqueueBatch, regenerateGeneration } from '../services/batch'
 import { enqueueDialogues, generateDialogueForGeneration } from '../services/dialogue'
 import { composeArticle, regenerateArticleBlock } from '../services/article'
-import { postArticleToWordpress } from '../services/article-post'
+import { exportArticleToSmagi } from '../services/article-post'
 import * as articleRepo from '../db/articles'
 import { testConnection, wpConfigFrom } from '../services/wordpress'
 import { testApiKey } from '../services/xai'
@@ -216,7 +216,9 @@ export function registerIpc(): void {
 
   handle('articles:compose', (batchId: number) => composeArticle(batchId))
   handle('articles:regenerate', (input: ArticleRegenInput) => regenerateArticleBlock(input))
-  handle('articles:post', (input: ArticlePostInput) => postArticleToWordpress(input))
+  // WordPress 投稿は使わなくなった。代わりに smagi 静的サイトへエクスポート
+  handle('articles:post', (input: ArticlePostInput) => exportArticleToSmagi(input))
+  handle('articles:export-smagi', (input: ArticlePostInput) => exportArticleToSmagi(input))
   handle('articles:save', (input: ArticleSaveInput) => articleRepo.saveArticle(input))
   handle('articles:list', () => articleRepo.listArticles())
   handle('articles:get', (id: number) => articleRepo.getArticle(id))

@@ -78,6 +78,7 @@ const api: Api = {
     compose: (batchId) => invoke('articles:compose', batchId) as Promise<never>,
     regenerate: (input) => invoke('articles:regenerate', input) as Promise<never>,
     post: (input) => invoke('articles:post', input) as Promise<never>,
+    exportSmagi: (input) => invoke('articles:export-smagi', input) as Promise<never>,
     save: (input) => invoke('articles:save', input) as Promise<never>,
     list: () => invoke('articles:list') as Promise<never>,
     get: (id) => invoke('articles:get', id) as Promise<never>,

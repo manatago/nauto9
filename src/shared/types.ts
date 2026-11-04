@@ -447,7 +447,8 @@ export interface Api {
   articles: {
     compose(batchId: number): Promise<Article> // LLM title/intro + chapters + dialogue/image blocks
     regenerate(input: ArticleRegenInput): Promise<string> // re-generate one text block
-    post(input: ArticlePostInput): Promise<ArticlePostResult> // upload webp media + create a draft
+    post(input: ArticlePostInput): Promise<{ ok: boolean; dir: string; link?: string; built?: boolean; uploaded?: boolean }> // exports to smagi + auto build + rsync
+    exportSmagi(input: ArticlePostInput): Promise<{ ok: boolean; dir: string; link?: string; built?: boolean; uploaded?: boolean }> // smagi/content へエクスポート + 自動ビルド + アップロード
     save(input: ArticleSaveInput): Promise<SavedArticle> // persist for later editing/posting
     list(): Promise<ArticleListItem[]> // saved drafts, newest first
     get(id: number): Promise<SavedArticle | null> // with image URLs refreshed
