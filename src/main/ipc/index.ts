@@ -162,14 +162,18 @@ export function registerIpc(): void {
   handle('batches:generateDialogues', (id: number) => {
     enqueueDialogues(id) // background; renderer polls list for progress
   })
-  ipcMain.handle('batches:download', async (e, batchId: number) => {
+  ipcMain.handle('batches:download', async (e, batchId: number, raw?: boolean) => {
     const paths = batchRepo.successImagePaths(batchId)
     if (!paths.length) throw new Error('保存できる画像がありません')
     const name = batchRepo.batchName(batchId) ?? 'batch'
     const files: Record<string, Uint8Array> = {}
     const seen = new Set<string>()
-    for (const p of paths) {
-      let arc = safeArcName(p)
+    for (const { image, original } of paths) {
+      // raw = unedited originals (no mosaic); fall back to the current image when
+      // it was never edited or the backup file has gone missing.
+      const src =
+        raw && original && existsSync(storagePathFor(original)) ? original : image
+      let arc = safeArcName(image)
       if (seen.has(arc)) {
         const dot = arc.lastIndexOf('.')
         const stem = dot > 0 ? arc.slice(0, dot) : arc
@@ -179,13 +183,13 @@ export function registerIpc(): void {
         arc = `${stem}_${i}${ext}`
       }
       seen.add(arc)
-      files[arc] = new Uint8Array(readFileSync(storagePathFor(p)))
+      files[arc] = new Uint8Array(readFileSync(storagePathFor(src)))
     }
     // STORED (level 0) — PNGs are already compressed (matches nauto8).
     const zipped = zipSync(files, { level: 0 })
     const win = BrowserWindow.fromWebContents(e.sender)
     const opts = {
-      defaultPath: `${slug(name)}.zip`,
+      defaultPath: `${slug(name)}${raw ? '_raw' : ''}.zip`,
       filters: [{ name: 'ZIP', extensions: ['zip'] }]
     }
     const res = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)

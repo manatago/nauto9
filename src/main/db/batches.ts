@@ -251,15 +251,18 @@ export function finalizeBatch(batchId: number): void {
   setBatchStatus(batchId, status)
 }
 
-// success image paths in order — for ZIP download.
-export function successImagePaths(batchId: number): string[] {
+// success images in order — for ZIP download. `original` is the pre-edit backup
+// (before mosaic/inpaint/bubble burn), NULL when the image was never edited.
+export function successImagePaths(
+  batchId: number
+): { image: string; original: string | null }[] {
   return (
     getDb()
       .prepare(
-        "SELECT image_path FROM generations WHERE batch_id = ? AND status = 'success' AND image_path IS NOT NULL ORDER BY seq, id"
+        "SELECT image_path, original_path FROM generations WHERE batch_id = ? AND status = 'success' AND image_path IS NOT NULL ORDER BY seq, id"
       )
-      .all(batchId) as { image_path: string }[]
-  ).map((r) => r.image_path)
+      .all(batchId) as { image_path: string; original_path: string | null }[]
+  ).map((r) => ({ image: r.image_path, original: r.original_path }))
 }
 
 export function batchName(batchId: number): string | null {

@@ -68,7 +68,7 @@ export default function Gallery(): JSX.Element {
   const [viewer, setViewer] = useState<{ batchId: number; index: number } | null>(null)
   const [articleBatch, setArticleBatch] = useState<number | null>(null)
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
-  const [downloading, setDownloading] = useState<number | null>(null)
+  const [downloading, setDownloading] = useState<{ id: number; raw: boolean } | null>(null)
   const [mosaicking, setMosaicking] = useState<{ id: number; done: number; total: number } | null>(
     null
   )
@@ -86,11 +86,11 @@ export default function Gallery(): JSX.Element {
   const successOf = (b: Batch): Generation[] =>
     b.generations.filter((g) => g.status === 'success' && g.image_url)
 
-  async function download(b: Batch): Promise<void> {
-    setDownloading(b.id)
+  async function download(b: Batch, raw = false): Promise<void> {
+    setDownloading({ id: b.id, raw })
     try {
-      const { saved } = await api.batches.download(b.id)
-      if (saved) toast.success('ZIP を保存しました')
+      const { saved } = await api.batches.download(b.id, raw)
+      if (saved) toast.success(raw ? 'ZIP（モザイクなし）を保存しました' : 'ZIP を保存しました')
     } catch (e) {
       toast.error((e as Error).message)
     } finally {
@@ -346,10 +346,21 @@ export default function Gallery(): JSX.Element {
                         <div className="ml-auto flex items-center gap-1.5">
                           <button
                             onClick={() => download(b)}
-                            disabled={success.length === 0 || downloading === b.id}
+                            disabled={success.length === 0 || downloading?.id === b.id}
                             className="flex items-center gap-1.5 rounded-md border border-ink-600 px-2.5 py-1 text-xs text-ink-200 hover:border-accent/60 hover:text-accent disabled:opacity-40"
+                            title="現在の画像（モザイク・吹き出し込み）を ZIP で保存"
                           >
-                            <Download size={14} /> {downloading === b.id ? '保存中…' : 'ZIP DL'}
+                            <Download size={14} />{' '}
+                            {downloading?.id === b.id && !downloading.raw ? '保存中…' : 'ZIP DL'}
+                          </button>
+                          <button
+                            onClick={() => download(b, true)}
+                            disabled={success.length === 0 || downloading?.id === b.id}
+                            className="flex items-center gap-1.5 rounded-md border border-ink-600 px-2.5 py-1 text-xs text-ink-200 hover:border-accent/60 hover:text-accent disabled:opacity-40"
+                            title="編集前の元画像（モザイク・吹き出し・インペイント前）を ZIP で保存"
+                          >
+                            <Download size={14} />{' '}
+                            {downloading?.id === b.id && downloading.raw ? '保存中…' : 'ZIP DL（無修正）'}
                           </button>
                           <button
                             onClick={() => remove(b)}

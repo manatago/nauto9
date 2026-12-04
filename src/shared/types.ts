@@ -428,7 +428,7 @@ export interface Api {
     create(input: BatchCreateInput): Promise<Batch> // story type
     createScene(input: SceneBatchCreateInput): Promise<Batch> // scene × tag type
     delete(id: number): Promise<void>
-    download(id: number): Promise<{ saved: string | null }> // ZIP via save dialog
+    download(id: number, raw?: boolean): Promise<{ saved: string | null }> // ZIP via save dialog; raw = pre-edit originals (no mosaic)
     generateDialogues(id: number): Promise<void> // background; poll list for progress
   }
   generations: {

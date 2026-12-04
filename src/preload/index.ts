@@ -58,7 +58,7 @@ const api: Api = {
     create: (input) => invoke('batches:create', input) as Promise<never>,
     createScene: (input) => invoke('batches:createScene', input) as Promise<never>,
     delete: (id) => invoke('batches:delete', id) as Promise<never>,
-    download: (id) => invoke('batches:download', id) as Promise<never>,
+    download: (id, raw) => invoke('batches:download', id, raw) as Promise<never>,
     generateDialogues: (id) => invoke('batches:generateDialogues', id) as Promise<never>
   },
   generations: {
